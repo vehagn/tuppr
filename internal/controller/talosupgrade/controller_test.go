@@ -3398,6 +3398,41 @@ func TestTalosBuildTalosUpgradeImage_VersionSwapsPrivateRegistry(t *testing.T) {
 	}
 }
 
+func TestTalosBuildTalosUpgradeImage_KeepsRegistryPort(t *testing.T) {
+	tests := []struct {
+		name      string
+		schematic string
+	}{
+		{name: "no runtime schematic"},
+		{name: "matching runtime schematic", schematic: testabc},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			scheme := newTestScheme()
+			tu := newTalosUpgrade(testUpgradeName, withFinalizer)
+			tu.Spec.Talos.Version = fakeTalosVersion
+			node := newNode(fakeNodeA, testNodeIP1)
+			tc := &mockTalosClient{
+				installImages: map[string]string{testNodeIP1: "registry.example.com:5000/metal-installer/abc:v1.11.0"},
+				extensions:    map[string]talos.ExtensionInfo{testNodeIP1: {Schematic: tt.schematic}},
+			}
+			cl := fake.NewClientBuilder().WithScheme(scheme).
+				WithObjects(tu, node).WithStatusSubresource(tu).Build()
+			r := newTalosReconciler(cl, scheme, tc, &mockHealthChecker{})
+
+			image, err := r.buildTalosUpgradeImage(context.Background(), tu, fakeNodeA)
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			expected := "registry.example.com:5000/metal-installer/abc:" + fakeTalosVersion
+			if image != expected {
+				t.Fatalf("expected %s, got %s", expected, image)
+			}
+		})
+	}
+}
+
 func TestTalosBuildTalosUpgradeImage_MovesVanillaGenericInstallerToFactory(t *testing.T) {
 	scheme := newTestScheme()
 	tu := newTalosUpgrade(testUpgradeName, withFinalizer)

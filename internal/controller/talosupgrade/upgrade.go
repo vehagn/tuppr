@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"path"
 	"slices"
 	"strings"
 	"time"
@@ -1088,7 +1089,10 @@ func (r *Reconciler) buildTalosUpgradeImage(ctx context.Context, talosUpgrade *t
 		return targetImage, nil
 	}
 
-	repo, _, ok := strings.Cut(currentImage, ":")
+	// A colon before the last slash belongs to the registry's port, not to the tag.
+	prefix, name := path.Split(currentImage)
+	name, _, ok := strings.Cut(name, ":")
+	repo := prefix + name
 	if !ok || repo == "" {
 		return "", fmt.Errorf("invalid current image format for node %s: %s", nodeName, currentImage)
 	}
